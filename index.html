@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Parli Flow</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{
+    --bg:#1e1f22; --panel:#26272b; --panel2:#2d2e33; --line:#3a3b41; --text:#e6e6e6; --muted:#8b8d94;
+    --gov:#79b4ff; --gov-bg:rgba(121,180,255,.10); --opp:#ffad73; --opp-bg:rgba(255,173,115,.10);
+    --imp:#ffd84d; --drop:#ff6b6b; --slot:#34353b;
+    --colw:230px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.35 "Segoe UI",system-ui,sans-serif}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  #app{display:flex;height:100vh}
+  /* sidebar */
+  #side{width:220px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:10px;gap:8px;overflow:auto}
+  #side h3{margin:8px 4px 2px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .addrow{display:flex;gap:6px}
+  .btn{padding:5px 9px;border-radius:6px;background:var(--panel2);border:1px solid var(--line)}
+  .btn:hover{border-color:#555}
+  .btn.gov{color:var(--gov)} .btn.opp{color:var(--opp)}
+  .list{display:flex;flex-direction:column;gap:2px}
+  .item{display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:6px;cursor:pointer;white-space:nowrap;overflow:hidden}
+  .item:hover{background:var(--panel2)}
+  .item.active{background:#35363c}
+  .item .dot{width:8px;height:8px;border-radius:50%;flex:none}
+  .item .name{flex:1;overflow:hidden;text-overflow:ellipsis}
+  .item .x{opacity:0;color:var(--muted);padding:0 3px}
+  .item:hover .x{opacity:1}
+  .item .x:hover{color:var(--drop)}
+  /* main */
+  #main{flex:1;display:flex;flex-direction:column;min-width:0}
+  #top{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+  #roundName,#sheetName{background:transparent;border:1px solid transparent;color:var(--text);font:inherit;padding:4px 6px;border-radius:5px}
+  #roundName{font-weight:600;font-size:15px;width:220px}
+  #sheetName{width:200px}
+  #roundName:hover,#sheetName:hover,#roundName:focus,#sheetName:focus{border-color:var(--line);outline:none}
+  .spacer{flex:1}
+  #timer{display:flex;align-items:center;gap:6px}
+  #timer select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px}
+  #clock{font-variant-numeric:tabular-nums;font-size:18px;font-weight:600;min-width:64px;text-align:center}
+  #clock.prot{color:var(--imp)} #clock.over{color:var(--drop)}
+  #protLbl{font-size:11px;color:var(--imp);min-width:62px}
+  #wrap{flex:1;overflow:auto;position:relative}
+  #grid{display:grid;grid-auto-rows:minmax(34px,auto);padding:0 12px 120px;min-width:100%}
+  .hdr{position:sticky;top:0;z-index:3;background:var(--bg);padding:8px 6px 6px;font-weight:700;letter-spacing:.04em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:6px}
+  .hdr.gov{color:var(--gov);border-bottom-color:var(--gov)} .hdr.opp{color:var(--opp);border-bottom-color:var(--opp)}
+  .hdr small{color:var(--muted);font-weight:400;font-size:11px}
+  .slot{position:relative;margin:2px 3px;border-radius:5px;cursor:text;min-height:30px}
+  .slot:hover{background:var(--slot)}
+  .slot::after{content:"+";position:absolute;left:8px;top:50%;transform:translateY(-50%);color:var(--muted);opacity:0;font-size:16px}
+  .slot:hover::after{opacity:1}
+  .cell{margin:2px 3px;border-radius:5px;border:1px solid transparent;position:relative}
+  .cell.gov{background:var(--gov-bg)} .cell.opp{background:var(--opp-bg)}
+  .cell:focus-within{border-color:#6a6c74}
+  .cell textarea{display:block;width:100%;resize:none;overflow:hidden;background:transparent;border:0;outline:none;color:var(--text);font:inherit;padding:6px 8px;min-height:30px}
+  .cell.imp{box-shadow:inset 3px 0 0 var(--imp)} .cell.imp textarea{font-weight:700}
+  .cell.drop{box-shadow:inset 3px 0 0 var(--drop)} .cell.drop textarea{color:#ff9b9b}
+  .cell.drop::after{content:"DROPPED";position:absolute;right:6px;top:3px;font-size:9px;color:var(--drop);letter-spacing:.05em}
+  .gutter{position:relative;height:0}
+  .rowbar{grid-column:1/-1;height:0;position:relative;pointer-events:none}
+  .rowbar button{pointer-events:auto;position:absolute;left:-11px;top:-8px;width:16px;height:16px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);color:var(--muted);font-size:12px;line-height:13px;padding:0;opacity:.18;z-index:2}
+  .rowbar button:hover{opacity:1;color:var(--text)}
+  .rowbar:has(button:hover)::after{content:"";position:absolute;left:8px;right:0;top:0;border-top:1px dashed #777}
+  #help{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:20}
+  #help .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 22px;max-width:520px}
+  #help table{border-collapse:collapse} #help td{padding:3px 10px 3px 0;vertical-align:top}
+  kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:12px}
+  #empty{padding:40px;color:var(--muted)}
+  @media print{
+    #side,#top,.rowbar,.slot::after{display:none!important}
+    body,html{background:#fff;color:#000} .hdr{background:#fff;color:#000!important}
+    .cell textarea{color:#000} .cell.gov,.cell.opp{background:none;border:1px solid #ccc}
+    #wrap{overflow:visible}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <h3>Rounds</h3>
+    <button class="btn" id="newRound">+ new round</button>
+    <div class="list" id="rounds"></div>
+    <h3>Sheets</h3>
+    <div class="addrow">
+      <button class="btn gov" id="addGov" title="Gov sheet: starts in the PMC">+ gov</button>
+      <button class="btn opp" id="addOpp" title="Opp sheet: starts in the LOC (off-case)">+ opp</button>
+    </div>
+    <div class="list" id="sheets"></div>
+    <div class="spacer"></div>
+    <button class="btn" id="exportBtn">export round</button>
+    <label class="btn" style="text-align:center">import round<input type="file" id="importFile" accept=".json" hidden></label>
+    <button class="btn" id="printBtn">print sheet</button>
+    <button class="btn" id="helpBtn">shortcuts ( ? )</button>
+  </aside>
+  <section id="main">
+    <div id="top">
+      <input id="roundName" placeholder="round name">
+      <input id="sheetName" placeholder="sheet name">
+      <button class="btn" id="addRow" title="add a row at the bottom">+ row</button>
+      <button class="btn" id="delRow" title="remove the last row (only if empty)">− row</button>
+      <div class="spacer"></div>
+      <div id="timer">
+        <select id="speech"></select>
+        <span id="protLbl"></span>
+        <span id="clock">7:00</span>
+        <button class="btn" id="startBtn">start</button>
+        <button class="btn" id="resetBtn">reset</button>
+      </div>
+    </div>
+    <div id="wrap"><div id="grid"></div><div id="empty" hidden>Make a sheet with <b>+ gov</b> or <b>+ opp</b>.</div></div>
+  </section>
+</div>
+
+<div id="help"><div class="box">
+  <h3 style="margin-top:0">Shortcuts</h3>
+  <table>
+    <tr><td>Click any empty spot</td><td>new cell there</td></tr>
+    <tr><td>Hover between rows, click <b>+</b></td><td>insert a row there</td></tr>
+    <tr><td><kbd>Enter</kbd></td><td>next cell down, same speech</td></tr>
+    <tr><td><kbd>Shift</kbd>+<kbd>Enter</kbd></td><td>new line inside a cell</td></tr>
+    <tr><td><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd></td><td>respond in the next / previous speech (same row)</td></tr>
+    <tr><td><kbd>Alt</kbd>+<kbd>Enter</kbd></td><td>insert a new row under this one</td></tr>
+    <tr><td><kbd>↑</kbd> <kbd>↓</kbd> at the start / end of a cell</td><td>jump to the cell above / below</td></tr>
+    <tr><td><kbd>Backspace</kbd> in an empty cell</td><td>delete the cell</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>B</kbd></td><td>mark important (bold + yellow)</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>mark dropped (red)</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd></td><td>new gov sheet (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd> opp)</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>→</kbd></td><td>previous / next sheet</td></tr>
+  </table>
+  <p style="color:var(--muted);margin-bottom:0">Everything saves automatically in this browser. Use <b>export round</b> to keep a backup file.</p>
+  <p style="text-align:right;margin:10px 0 0"><button class="btn" onclick="toggleHelp(false)">close</button></p>
+</div></div>
+
+<script>
+const SPEECHES=[
+  {id:'PMC',side:'gov',min:7,constructive:true},
+  {id:'LOC',side:'opp',min:8,constructive:true},
+  {id:'MGC',side:'gov',min:8,constructive:true},
+  {id:'MOC',side:'opp',min:8,constructive:true},
+  {id:'LOR',side:'opp',min:4,constructive:false},
+  {id:'PMR',side:'gov',min:5,constructive:false},
+];
+const KEY='parliflow.v1';
+const uid=()=>Math.random().toString(36).slice(2,10);
+let db=load();
+let undoCell=null;
+
+function load(){
+  try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.rounds)return d}catch(e){}
+  const r=newRoundObj();return {rounds:[r],active:r.id};
+}
+let saveT;function save(){clearTimeout(saveT);saveT=setTimeout(()=>localStorage.setItem(KEY,JSON.stringify(db)),250)}
+function newRoundObj(){
+  const d=new Date();
+  const r={id:uid(),name:'Round '+(d.getMonth()+1)+'/'+d.getDate(),created:Date.now(),sheets:[],activeSheet:null};
+  const s=newSheetObj('gov','Case');r.sheets.push(s);r.activeSheet=s.id;return r;
+}
+function newSheetObj(side,name){return {id:uid(),name:name||(side==='gov'?'Gov sheet':'Opp sheet'),side,start:side==='gov'?0:1,rows:14,cells:{}}}
+const round=()=>db.rounds.find(r=>r.id===db.active)||db.rounds[0];
+const sheet=()=>{const r=round();return r.sheets.find(s=>s.id===r.activeSheet)||r.sheets[0]};
+const cols=()=>SPEECHES.slice(sheet().start);
+const k=(r,c)=>r+':'+c;
+
+/* ---------- sidebar ---------- */
+function renderSide(){
+  const rl=document.getElementById('rounds');rl.innerHTML='';
+  [...db.rounds].sort((a,b)=>b.created-a.created).forEach(r=>{
+    const el=document.createElement('div');el.className='item'+(r.id===db.active?' active':'');
+    el.innerHTML='<span class="name"></span><button class="x" title="delete round">✕</button>';
+    el.querySelector('.name').textContent=r.name||'Untitled round';
+    el.onclick=e=>{if(e.target.classList.contains('x'))return;db.active=r.id;save();renderAll()};
+    el.querySelector('.x').onclick=()=>{if(confirm('Delete "'+(r.name||'this round')+'" and all its sheets?')){db.rounds=db.rounds.filter(x=>x.id!==r.id);if(!db.rounds.length)db.rounds.push(newRoundObj());if(db.active===r.id)db.active=db.rounds[0].id;save();renderAll()}};
+    rl.appendChild(el);
+  });
+  const sl=document.getElementById('sheets');sl.innerHTML='';
+  round().sheets.forEach(s=>{
+    const el=document.createElement('div');el.className='item'+(s.id===round().activeSheet?' active':'');
+    el.innerHTML='<span class="dot"></span><span class="name"></span><button class="x" title="delete sheet">✕</button>';
+    el.querySelector('.dot').style.background=s.side==='gov'?'var(--gov)':'var(--opp)';
+    el.querySelector('.name').textContent=s.name||'Untitled';
+    el.onclick=e=>{if(e.target.classList.contains('x'))return;round().activeSheet=s.id;save();renderAll()};
+    el.querySelector('.x').onclick=()=>{if(confirm('Delete sheet "'+(s.name||'Untitled')+'"?')){const r=round();r.sheets=r.sheets.filter(x=>x.id!==s.id);r.activeSheet=r.sheets[0]?r.sheets[0].id:null;save();renderAll()}};
+    sl.appendChild(el);
+  });
+}
+
+/* ---------- grid ---------- */
+function renderGrid(focusKey,caretEnd){
+  const g=document.getElementById('grid');const s=sheet();
+  document.getElementById('empty').hidden=!!s;g.hidden=!s;
+  if(!s){g.innerHTML='';return}
+  const cs=cols();
+  g.style.gridTemplateColumns=`repeat(${cs.length},minmax(170px,1fr))`;
+  const frag=document.createDocumentFragment();
+  cs.forEach(sp=>{const h=document.createElement('div');h.className='hdr '+sp.side;h.innerHTML=sp.id+' <small>'+sp.min+' min</small>';frag.appendChild(h)});
+  for(let r=0;r<s.rows;r++){
+    const bar=document.createElement('div');bar.className='rowbar';
+    const b=document.createElement('button');b.textContent='+';b.title='insert row here';b.onclick=()=>{insertRow(r);renderGrid()};
+    bar.appendChild(b);frag.appendChild(bar);
+    cs.forEach((sp,ci)=>{
+      const c=ci+s.start;const cell=s.cells[k(r,c)];
+      const el=document.createElement('div');
+      el.style.gridRow=(r+2)+'';el.style.gridColumn=(ci+1)+'';
+      if(cell){
+        el.className='cell '+sp.side+(cell.imp?' imp':'')+(cell.drop?' drop':'');
+        const ta=document.createElement('textarea');ta.rows=1;ta.value=cell.t;ta.dataset.r=r;ta.dataset.c=c;
+        ta.addEventListener('input',()=>{cell.t=ta.value;grow(ta);save()});
+        ta.addEventListener('keydown',onKey);
+        el.appendChild(ta);
+      }else{
+        el.className='slot';el.title=sp.id;
+        el.onclick=()=>{createCell(r,c)};
+      }
+      frag.appendChild(el);
+    });
+  }
+  g.innerHTML='';g.appendChild(frag);
+  g.querySelectorAll('textarea').forEach(grow);
+  if(focusKey){const [r,c]=focusKey.split(':');const ta=g.querySelector(`textarea[data-r="${r}"][data-c="${c}"]`);if(ta){ta.focus();const p=caretEnd===false?0:ta.value.length;ta.setSelectionRange(p,p)}}
+}
+/* rowbar elements sit between rows in DOM order but need explicit placement */
+const _rg=renderGrid;renderGrid=function(fk,ce){_rg(fk,ce);document.querySelectorAll('#grid .rowbar').forEach((b,i)=>{b.style.gridRow=(i+2)+'';b.style.alignSelf='start'})};
+
+function grow(ta){ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'}
+function createCell(r,c,text=''){
+  const s=sheet();if(r>=s.rows-1)s.rows=r+3;
+  if(!s.cells[k(r,c)])s.cells[k(r,c)]={t:text};
+  save();renderGrid(k(r,c));
+}
+function insertRow(at){
+  const s=sheet();const n={};
+  for(const key in s.cells){const [r,c]=key.split(':').map(Number);n[k(r>=at?r+1:r,c)]=s.cells[key]}
+  s.cells=n;s.rows++;save();
+}
+function removeCell(r,c){const s=sheet();undoCell={sheet:s.id,r,c,cell:s.cells[k(r,c)]};delete s.cells[k(r,c)];save()}
+function nearest(r,c,dir){const s=sheet();for(let i=r+dir;i>=0&&i<s.rows;i+=dir)if(s.cells[k(i,c)])return i;return -1}
+
+function onKey(e){
+  const ta=e.target;const r=+ta.dataset.r,c=+ta.dataset.c;const s=sheet();
+  const first=s.start,last=SPEECHES.length-1;
+  if(e.key==='Enter'&&e.altKey){e.preventDefault();insertRow(r+1);createCell(r+1,c);return}
+  if(e.key==='Enter'&&!e.shiftKey&&!e.ctrlKey){
+    e.preventDefault();
+    if(s.cells[k(r+1,c)])insertRow(r+1);
+    createCell(r+1,c);return;
+  }
+  if(e.key==='Tab'){
+    e.preventDefault();
+    const nc=e.shiftKey?c-1:c+1;if(nc<first||nc>last)return;
+    if(s.cells[k(r,nc)])renderGrid(k(r,nc));else createCell(r,nc);return;
+  }
+  if(e.key==='ArrowUp'&&ta.selectionStart===0&&ta.selectionEnd===0){const i=nearest(r,c,-1);if(i>=0){e.preventDefault();renderFocus(i,c,true)}return}
+  if(e.key==='ArrowDown'&&ta.selectionStart===ta.value.length){const i=nearest(r,c,1);if(i>=0){e.preventDefault();renderFocus(i,c,false)}return}
+  if(e.key==='Backspace'&&ta.value===''){
+    e.preventDefault();removeCell(r,c);
+    const i=nearest(r,c,-1);renderGrid(i>=0?k(i,c):null);return;
+  }
+  if(e.ctrlKey&&!e.altKey&&(e.key==='b'||e.key==='B')){e.preventDefault();const cell=s.cells[k(r,c)];cell.imp=!cell.imp;if(cell.imp)cell.drop=false;save();renderGrid(k(r,c));return}
+  if(e.ctrlKey&&!e.altKey&&(e.key==='d'||e.key==='D')){e.preventDefault();const cell=s.cells[k(r,c)];cell.drop=!cell.drop;if(cell.drop)cell.imp=false;save();renderGrid(k(r,c));return}
+  if(e.ctrlKey&&(e.key==='z'||e.key==='Z')&&ta.value===''&&undoCell&&undoCell.sheet===s.id){e.preventDefault();s.cells[k(undoCell.r,undoCell.c)]=undoCell.cell;const u=undoCell;undoCell=null;save();renderGrid(k(u.r,u.c));return}
+}
+function renderFocus(r,c,end){const ta=document.querySelector(`#grid textarea[data-r="${r}"][data-c="${c}"]`);if(ta){ta.focus();const p=end?ta.value.length:0;ta.setSelectionRange(p,p)}}
+
+/* ---------- top bar ---------- */
+function renderTop(){
+  const rn=document.getElementById('roundName'),sn=document.getElementById('sheetName');
+  rn.value=round().name||'';const s=sheet();sn.value=s?s.name:'';sn.disabled=!s;
+}
+document.getElementById('roundName').addEventListener('input',e=>{round().name=e.target.value;save();renderSide()});
+document.getElementById('sheetName').addEventListener('input',e=>{const s=sheet();if(s){s.name=e.target.value;save();renderSide()}});
+document.getElementById('addRow').onclick=()=>{const s=sheet();if(s){s.rows++;save();renderGrid()}};
+document.getElementById('delRow').onclick=()=>{const s=sheet();if(!s||s.rows<=1)return;const r=s.rows-1;if(Object.keys(s.cells).some(x=>+x.split(':')[0]===r))return;s.rows--;save();renderGrid()};
+function addSheet(side){const r=round();const n=r.sheets.filter(x=>x.side===side).length+1;const s=newSheetObj(side,side==='gov'?(n===1?'Case':'Gov '+n):'Off '+n);r.sheets.push(s);r.activeSheet=s.id;save();renderAll();const sn=document.getElementById('sheetName');sn.focus();sn.select()}
+document.getElementById('addGov').onclick=()=>addSheet('gov');
+document.getElementById('addOpp').onclick=()=>addSheet('opp');
+document.getElementById('newRound').onclick=()=>{const r=newRoundObj();db.rounds.push(r);db.active=r.id;save();renderAll();const rn=document.getElementById('roundName');rn.focus();rn.select()};
+document.getElementById('printBtn').onclick=()=>window.print();
+document.getElementById('exportBtn').onclick=()=>{const r=round();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(r,null,1)],{type:'application/json'}));a.download=(r.name||'round').replace(/[^\w\- ]+/g,'')+'.json';a.click();URL.revokeObjectURL(a.href)};
+document.getElementById('importFile').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const r=JSON.parse(t);if(!r.sheets)throw 0;r.id=uid();r.created=Date.now();db.rounds.push(r);db.active=r.id;save();renderAll()}catch(_){alert('That file is not a Parli Flow export.')}});e.target.value=''};
+function toggleHelp(on){document.getElementById('help').style.display=on?'flex':'none'}
+document.getElementById('helpBtn').onclick=()=>toggleHelp(true);
+document.getElementById('help').onclick=e=>{if(e.target.id==='help')toggleHelp(false)};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')toggleHelp(false);
+  if(e.key==='?'&&!/TEXTAREA|INPUT/.test(document.activeElement.tagName))toggleHelp(true);
+  if(e.ctrlKey&&e.altKey&&(e.key==='n'||e.key==='N')){e.preventDefault();addSheet('gov')}
+  if(e.ctrlKey&&e.altKey&&(e.key==='m'||e.key==='M')){e.preventDefault();addSheet('opp')}
+  if(e.ctrlKey&&e.altKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();const r=round();const i=r.sheets.findIndex(s=>s.id===r.activeSheet);const j=i+(e.key==='ArrowRight'?1:-1);if(r.sheets[j]){r.activeSheet=r.sheets[j].id;save();renderAll()}}
+});
+
+/* ---------- timer ---------- */
+const sel=document.getElementById('speech'),clock=document.getElementById('clock'),prot=document.getElementById('protLbl'),startBtn=document.getElementById('startBtn');
+SPEECHES.forEach(s=>{const o=document.createElement('option');o.value=s.id;o.textContent=s.id+' ('+s.min+')';sel.appendChild(o)});
+[['PREP',20]].forEach(([id,m])=>{const o=document.createElement('option');o.value=id;o.textContent='Prep ('+m+')';sel.appendChild(o)});
+let total=420,left=420,tick=null,endAt=0;
+function spInfo(){const s=SPEECHES.find(x=>x.id===sel.value);return s||{id:'PREP',min:20,constructive:false}}
+function setSpeech(){stop();total=left=spInfo().min*60;draw()}
+function fmt(t){const neg=t<0;t=Math.abs(Math.round(t));return (neg?'-':'')+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
+function draw(){
+  clock.textContent=fmt(left);const sp=spInfo();const el=total-left;
+  const isProt=sp.constructive&&(el<60||left<=60)&&left>0;
+  clock.className=left<0?'over':(isProt&&tick?'prot':'');
+  prot.textContent=sp.constructive&&tick&&left>0?(isProt?'protected':'POIs open'):'';
+}
+function stop(){clearInterval(tick);tick=null;startBtn.textContent='start'}
+startBtn.onclick=()=>{
+  if(tick){stop();draw();return}
+  endAt=Date.now()+left*1000;startBtn.textContent='pause';
+  tick=setInterval(()=>{left=(endAt-Date.now())/1000;draw()},200);draw();
+};
+document.getElementById('resetBtn').onclick=setSpeech;
+sel.onchange=setSpeech;
+
+function renderAll(){renderSide();renderTop();renderGrid()}
+renderAll();setSpeech();
+</script>
+</body>
+</html>
