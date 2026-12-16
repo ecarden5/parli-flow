@@ -61,7 +61,9 @@
   .cell.drop{box-shadow:inset 3px 0 0 var(--drop)} .cell.drop textarea{color:#ff9b9b}
   .cell.drop::after{content:"DROPPED";position:absolute;right:6px;top:3px;font-size:9px;color:var(--drop);letter-spacing:.05em}
   .gutter{position:relative;height:0}
-  .rowbar{grid-column:1/-1;height:0;position:relative;pointer-events:none}
+  .rowbar{grid-column:1/-1;height:0;position:relative;pointer-events:none;border-top:1px solid rgba(255,255,255,.045)}
+  .flash{animation:flash 1.2s ease-out}
+  @keyframes flash{0%{background:rgba(255,216,77,.28)}100%{background:transparent}}
   .rowbar button{pointer-events:auto;position:absolute;left:-11px;top:-8px;width:16px;height:16px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);color:var(--muted);font-size:12px;line-height:13px;padding:0;opacity:.18;z-index:2}
   .rowbar button:hover{opacity:1;color:var(--text)}
   .rowbar:has(button:hover)::after{content:"";position:absolute;left:8px;right:0;top:0;border-top:1px dashed #777}
@@ -204,12 +206,13 @@ function renderGrid(focusKey,caretEnd){
     cs.forEach((sp,ci)=>{
       const c=ci+s.start;const cell=s.cells[k(r,c)];
       const el=document.createElement('div');
-      el.style.gridRow=(r+2)+'';el.style.gridColumn=(ci+1)+'';
+      el.style.gridRow=(r+2)+'';el.style.gridColumn=(ci+1)+'';el.dataset.row=r;
       if(cell){
         el.className='cell '+sp.side+(cell.imp?' imp':'')+(cell.drop?' drop':'');
         const ta=document.createElement('textarea');ta.rows=1;ta.value=cell.t;ta.dataset.r=r;ta.dataset.c=c;
         ta.addEventListener('input',()=>{cell.t=ta.value;grow(ta);save()});
         ta.addEventListener('keydown',onKey);
+        ta.addEventListener('focus',()=>{lastFocus={sheet:sheet().id,r,c}});
         el.appendChild(ta);
       }else{
         el.className='slot';el.title=sp.id;
@@ -272,8 +275,28 @@ function renderTop(){
 }
 document.getElementById('roundName').addEventListener('input',e=>{round().name=e.target.value;save();renderSide()});
 document.getElementById('sheetName').addEventListener('input',e=>{const s=sheet();if(s){s.name=e.target.value;save();renderSide()}});
-document.getElementById('addRow').onclick=()=>{const s=sheet();if(s){s.rows++;save();renderGrid()}};
-document.getElementById('delRow').onclick=()=>{const s=sheet();if(!s||s.rows<=1)return;const r=s.rows-1;if(Object.keys(s.cells).some(x=>+x.split(':')[0]===r))return;s.rows--;save();renderGrid()};
+let lastFocus=null;
+const rowEmpty=(s,r)=>!Object.keys(s.cells).some(x=>+x.split(':')[0]===r);
+function flashRow(r){document.querySelectorAll(`#grid [data-row="${r}"]`).forEach(el=>{el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')})}
+/* + row: insert under the cell you were last typing in; otherwise add at the bottom */
+document.getElementById('addRow').onclick=()=>{
+  const s=sheet();if(!s)return;
+  let at;
+  if(lastFocus&&lastFocus.sheet===s.id){at=lastFocus.r+1;insertRow(at);renderGrid(k(lastFocus.r,lastFocus.c))}
+  else{at=s.rows;s.rows++;save();renderGrid();const w=document.getElementById('wrap');w.scrollTop=w.scrollHeight}
+  flashRow(at);
+};
+/* − row: remove the empty row under the cell you were last in; otherwise the last empty row */
+document.getElementById('delRow').onclick=()=>{
+  const s=sheet();if(!s||s.rows<=1)return;
+  let r=-1;
+  if(lastFocus&&lastFocus.sheet===s.id&&lastFocus.r+1<s.rows&&rowEmpty(s,lastFocus.r+1))r=lastFocus.r+1;
+  else for(let i=s.rows-1;i>=0;i--)if(rowEmpty(s,i)){r=i;break}
+  if(r<0)return;
+  const n={};for(const key in s.cells){const [rr,c]=key.split(':').map(Number);n[k(rr>r?rr-1:rr,c)]=s.cells[key]}
+  s.cells=n;s.rows--;save();
+  renderGrid(lastFocus&&lastFocus.sheet===s.id?k(lastFocus.r,lastFocus.c):null);
+};
 function addSheet(side){const r=round();const n=r.sheets.filter(x=>x.side===side).length+1;const s=newSheetObj(side,side==='gov'?(n===1?'Case':'Gov '+n):'Off '+n);r.sheets.push(s);r.activeSheet=s.id;save();renderAll();const sn=document.getElementById('sheetName');sn.focus();sn.select()}
 document.getElementById('addGov').onclick=()=>addSheet('gov');
 document.getElementById('addOpp').onclick=()=>addSheet('opp');
